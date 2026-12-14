@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Little Surprise - send a virtual gift</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font-family:system-ui,sans-serif;background:#fff6ee;color:#35213b;text-align:center}
+main{max-width:480px;margin:auto;padding:24px 16px}
+h1{margin:8px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}
+button,input,textarea{font:inherit;border-radius:14px;border:2px solid #e8d5e0;padding:12px}
+input,textarea{width:100%;margin-bottom:10px;background:#fff;color:inherit}
+button{cursor:pointer;background:#fff;color:inherit}
+.type{font-size:15px}.type span{display:block;font-size:40px}
+.type.on{border-color:#d6336c;background:#ffe3ec}
+.main{background:#d6336c;border-color:#d6336c;color:#fff;width:100%;margin-bottom:10px}
+.big{font-size:110px;background:none;border:0}
+.card{background:#fff;border-radius:20px;padding:24px;white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:0 8px 30px #0001}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<section id="create">
+  <h1>🎀 Little Surprise</h1>
+  <p>Pick a gift, write a message, share the link.</p>
+  <div class="grid" id="types"></div>
+  <input id="to" maxlength="40" placeholder="Their name">
+  <input id="from" maxlength="40" placeholder="Your name">
+  <textarea id="msg" rows="4" maxlength="500" placeholder="Your message"></textarea>
+  <button class="main" id="make">Create gift link</button>
+  <div id="result" hidden>
+    <input id="link" readonly>
+    <button class="main" id="copy">Copy link</button>
+    <a id="preview" target="_blank">Preview gift</a>
+  </div>
+</section>
+
+<section id="view" hidden>
+  <h1 id="hello"></h1>
+  <p id="hint"></p>
+  <button class="big" id="gift"></button>
+  <div class="card" id="card" hidden></div>
+  <p><a href="./">Make your own gift</a></p>
+</section>
+</main>
+
+<script>
+// Add new gift types here: icon, name, taps needed to open
+const GIFTS = {
+  box:     {icon:'🎁', name:'Gift box', taps:1},
+  cake:    {icon:'🎂', name:'Birthday cake', taps:3},
+  letter:  {icon:'💌', name:'Love letter', taps:1},
+  egg:     {icon:'🥚', name:'Surprise egg', taps:5},
+  balloon: {icon:'🎈', name:'Balloon pop', taps:4}
+};
+const $ = id => document.getElementById(id);
+const pack = o => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o))))
+  .replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const unpack = s => JSON.parse(new TextDecoder().decode(
+  Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')), c => c.charCodeAt(0))));
+
+let chosen = 'box';
+for (const [key, g] of Object.entries(GIFTS)) {
+  const b = document.createElement('button');
+  b.className = 'type' + (key === chosen ? ' on' : '');
+  const s = document.createElement('span');
+  s.textContent = g.icon;
+  b.append(s, g.name);
+  b.onclick = () => {
+    chosen = key;
+    document.querySelectorAll('.type').forEach(x => x.classList.toggle('on', x === b));
+    $('result').hidden = true;
+  };
+  $('types').append(b);
+}
+
+$('make').onclick = () => {
+  const data = {t:chosen, to:$('to').value.trim(), from:$('from').value.trim(), m:$('msg').value.trim()};
+  if (!data.m) { $('msg').focus(); return; }
+  const url = location.href.split('#')[0] + '#' + pack(data);
+  $('link').value = $('preview').href = url;
+  $('copy').textContent = 'Copy link';
+  $('result').hidden = false;
+};
+
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('link').value); $('copy').textContent = 'Copied ✓'; }
+  catch { $('link').select(); }
+};
+
+function show() {
+  if (!location.hash) return;
+  let d, g;
+  try { d = unpack(location.hash.slice(1)); g = GIFTS[d.t]; } catch {}
+  if (!g) return;
+  $('create').hidden = true;
+  $('view').hidden = false;
+  $('hello').textContent = d.to ? `A surprise for ${d.to}!` : 'A surprise for you!';
+  $('gift').textContent = g.icon;
+  let left = g.taps;
+  const hint = () => $('hint').textContent = left > 1 ? `Tap ${left} times to open` : 'Tap to open';
+  hint();
+  $('gift').onclick = () => {
+    $('gift').animate([{transform:'rotate(-12deg)'},{transform:'rotate(12deg)'},{transform:'none'}], 250);
+    if (--left > 0) return hint();
+    $('gift').textContent = '🎉';
+    $('gift').onclick = null;
+    $('hint').textContent = '';
+    $('card').textContent = d.m + (d.from ? `\n\n— ${d.from}` : '');
+    $('card').hidden = false;
+  };
+}
+addEventListener('hashchange', () => location.reload());
+show();
+</script>
+</body>
+</html>
